@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bilibili OCR Translate</title>
+<style>
+  body { width: 720px; margin: 0; padding: 12px 14px; font: 13px "Segoe UI", Roboto, Arial, sans-serif; color: #222; }
+  h1 { font-size: 15px; margin: 0; color: #00a1d6; white-space: nowrap; line-height: 1.15; }
+  h1 small { display: block; font-size: 10px; font-weight: 400; color: #888; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+  .langs { display: flex; flex-shrink: 0; border: 1px solid #00a1d6; border-radius: 4px; overflow: hidden; }
+  .langs button { width: auto; margin: 0; padding: 2px 5px; border: none; border-left: 1px solid #00a1d6; background: #fff; color: #00a1d6; font-size: 11px; cursor: pointer; }
+  .langs button:first-child { border-left: none; }
+  .langs button.on { background: #00a1d6; color: #fff; font-weight: 600; }
+  label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+  select { max-width: 62%; }
+  .col { flex-direction: column; align-items: stretch; gap: 3px; }
+  .row { display: flex; justify-content: space-between; }
+  input[type=range] { width: 100%; }
+  select { padding: 2px 4px; }
+  .muted { color: #777; font-size: 11px; margin-top: 10px; line-height: 1.4; }
+  hr { border: none; border-top: 1px solid #eee; margin: 8px 0; }
+  button { width: 100%; padding: 4px; margin: 2px 0 4px; cursor: pointer; }
+  .tabs { display: flex; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid #ddd; }
+  .tab { flex: 1; text-align: center; padding: 6px 0; cursor: pointer; color: #666; border-bottom: 2px solid transparent; }
+  .tab.on { color: #00a1d6; border-color: #00a1d6; font-weight: 600; }
+  .page { display: none; } .page.on { display: block; }
+  #hist { max-height: 380px; overflow-y: auto; margin: 0 -4px; }
+  .h { padding: 6px 4px; border-bottom: 1px solid #f0f0f0; cursor: pointer; }
+  .h:hover { background: #f3fbff; }
+  .h .tm { display: block; color: #00a1d6; font-size: 11px; font-family: Consolas, monospace; }
+  #histCount { font-weight: 400; font-size: 11px; color: #888; }
+  .h .zh { color: #888; font-size: 12px; }
+  .h .vi { margin-top: 2px; }
+  .btns { display: flex; gap: 6px; margin-top: 8px; } .btns button { flex: 1; }
+  .empty { color: #999; text-align: center; padding: 24px 0; }
+  .status { font-size: 11px; line-height: 1.4; color: #555; background: #f3f8fb; border-radius: 4px; padding: 4px 7px; margin: -4px 0 8px; word-break: break-word; }
+  .status.bad { background: #fdecea; color: #8a1c13; }
+  .reinject { display: none; margin: -4px 0 8px; }
+  .warn { display: none; background: #fff6e0; border: 1px solid #f0c36d; color: #7a5600; font-size: 11px; line-height: 1.4; padding: 5px 7px; border-radius: 4px; margin: 4px 0 8px; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <h1><small>Bilibili <span id="ver"></span></small>OCR Translate</h1>
+    <div class="langs" id="uiLangs">
+      <button type="button" data-lang="en" title="English">EN</button><button type="button" data-lang="fr" title="Français">FR</button><button type="button" data-lang="vi" title="Tiếng Việt">VI</button><button type="button" data-lang="zh" title="中文">中文</button><button type="button" data-lang="es" title="Español">ES</button><button type="button" data-lang="pt" title="Português">PT</button><button type="button" data-lang="ru" title="Русский">RU</button>
+    </div>
+  </div>
+  <div id="status" class="status"></div>
+  <button id="reinject" type="button" class="reinject" data-i18n="btn.reinject"></button>
+  <div class="tabs"><div class="tab on" data-p="pSet" data-i18n="tab.set"></div><div class="tab" data-p="pHist"><span data-i18n="tab.hist"></span> <span id="histCount"></span></div></div>
+
+  <div id="pHist" class="page">
+    <div id="hist"><div class="empty" data-i18n="hist.empty"></div></div>
+    <div class="btns"><button id="srtVi" type="button" data-i18n="btn.srt"></button><button id="srtBi" type="button" data-i18n="btn.srtBi"></button></div>
+    <div class="btns"><button id="copyHist" type="button" data-i18n="btn.copy"></button><button id="clearHist" type="button" data-i18n="btn.clear"></button></div>
+    <div class="muted" data-i18n="hist.note"></div>
+  </div>
+
+  <div id="pSet" class="page on">
+  <div class="cols">
+  <div class="c">
+  <label><span data-i18n="set.sourceLang"></span>
+    <select id="sourceLang"></select></label>
+  <label><span data-i18n="set.targetLang"></span>
+    <select id="targetLang"></select></label>
+  <div id="ocrWarn" class="warn"></div>
+  <hr>
+  <label><span data-i18n="set.enabled"></span> <input type="checkbox" id="enabled"></label>
+  <label><span data-i18n="set.source"></span>
+    <select id="source">
+      <option value="auto" data-i18n="src.auto"></option>
+      <option value="cc" data-i18n="src.cc"></option>
+      <option value="ocr" data-i18n="src.ocr"></option>
+    </select></label>
+  <label><span data-i18n="set.translator"></span>
+    <select id="translator">
+      <option value="fast" data-i18n="tr.fast"></option>
+      <option value="bing" data-i18n="tr.bing"></option>
+      <option value="google" data-i18n="tr.google"></option>
+    </select></label>
+  <label><span data-i18n="set.position"></span>
+    <select id="position">
+      <option value="cover" data-i18n="pos.cover"></option>
+      <option value="above" data-i18n="pos.above"></option>
+    </select></label>
+  <label><span data-i18n="set.historyLines"></span>
+    <select id="historyLines">
+      <option value="0" data-i18n="hl.0"></option>
+      <option value="1" data-i18n="hl.1"></option>
+      <option value="2" data-i18n="hl.2"></option>
+      <option value="3" data-i18n="hl.3"></option>
+    </select></label>
+  <label><span data-i18n="set.showOriginal"></span> <input type="checkbox" id="showOriginal"></label>
+  <label><span data-i18n="set.autoPause"></span> <input type="checkbox" id="autoPause"></label>
+  </div>
+
+  <div class="c">
+  <label><span data-i18n="set.showBox"></span> <input type="checkbox" id="showBox"></label>
+  <label class="col"><span class="row"><span data-i18n="set.cropTop"></span> <b><span id="cropTopV"></span>%</b></span>
+    <input type="range" id="cropTop" min="40" max="97" step="1"></label>
+  <label class="col"><span class="row"><span data-i18n="set.cropHeight"></span> <b><span id="cropHeightV"></span>%</b></span>
+    <input type="range" id="cropHeight" min="4" max="40" step="1"></label>
+  <label class="col"><span class="row"><span data-i18n="set.cropLeft"></span> <b><span id="cropLeftV"></span>%</b></span>
+    <input type="range" id="cropLeft" min="0" max="80" step="1"></label>
+  <label class="col"><span class="row"><span data-i18n="set.cropWidth"></span> <b><span id="cropWidthV"></span>%</b></span>
+    <input type="range" id="cropWidth" min="10" max="100" step="1"></label>
+  <button id="center" type="button" data-i18n="btn.center"></button>
+  <label><span data-i18n="set.textColor"></span>
+    <select id="textColor">
+      <option value="none" data-i18n="color.none"></option>
+      <option value="white" data-i18n="color.white"></option>
+      <option value="yellow" data-i18n="color.yellow"></option>
+    </select></label>
+  <label class="col"><span class="row"><span data-i18n="set.threshold"></span> <b><span id="thresholdV"></span></b></span>
+    <input type="range" id="threshold" min="100" max="250" step="5"></label>
+  </div>
+  </div>
+
+  <div class="muted" data-i18n="set.note"></div>
+  </div>
+
+  <script src="defaults.js"></script>
+  <script src="i18n.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

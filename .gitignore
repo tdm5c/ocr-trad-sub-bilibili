@@ -1,0 +1,16 @@
+# Private development notes (not published)
+CLAUDE.md
+.claude/
+
+# Extension packages/keys: never push the .pem key
+*.crx
+*.pem
+*.zip
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+node_modules/
